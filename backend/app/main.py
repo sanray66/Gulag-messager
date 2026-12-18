@@ -2,6 +2,6 @@ from fastapi import FastAPI
 
 app = FastAPI()
 
-@app.get('/')
+@app.get('/health')
 async def root():
-    return {'message': 'hello world'}
+    return {'message': 'ok'}
