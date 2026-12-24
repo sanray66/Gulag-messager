@@ -1,10 +1,15 @@
 from datetime import datetime, timedelta, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
-from fastapi import HTTPException, status
+from fastapi import Depends, HTTPException, status
 from app.auth.schemas import UserLogin, UserRegister
 from app.auth.security import hash_password, verify_password, encoded_jwt, decoded_jwt
-from app.users.models import User
+from fastapi.security import APIKeyCookie
 from sqlalchemy import select, or_
+from app.db.base import get_db
+from app.db import User
+import jwt
+
+cookie_scheme = APIKeyCookie(name="access_token", auto_error=False)
 
 
 async def register_user(session: AsyncSession, data: UserRegister) -> User:
@@ -38,7 +43,9 @@ async def register_user(session: AsyncSession, data: UserRegister) -> User:
     return new_user
 
 
-async def user_authorization(session: AsyncSession, data: UserLogin) -> tuple[User, str]:
+async def user_authorization(
+    session: AsyncSession, data: UserLogin
+) -> tuple[User, str]:
     stmt = select(User).where(User.email == data.email)
     result = await session.execute(stmt)
     existing_user = result.scalar_one_or_none()
@@ -46,14 +53,13 @@ async def user_authorization(session: AsyncSession, data: UserLogin) -> tuple[Us
     if existing_user is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Пользователя с таким email не сущетвует",
+            detail="Неверный email или пароль",
         )
 
     check_password = verify_password(data.password, existing_user.hashed_password)
     if not check_password:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, 
-            detail="Неверный пароль"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Неверный email или пароль"
         )
 
     payload = {
@@ -62,5 +68,23 @@ async def user_authorization(session: AsyncSession, data: UserLogin) -> tuple[Us
     }
 
     token = encoded_jwt(payload)
+    return existing_user, token
 
-    return existing_user, token 
+
+
+
+
+async def get_users(session: AsyncSession):
+    stmt = select(User)
+    result = await session.execute(stmt)
+    users = result.scalars().all()
+    users_list = []
+    for u in users:
+        user_data = {
+            "name": u.username,
+            "password": u.hashed_password,
+            "email": u.email,
+            "created_at": u.created_at,
+        }
+        users_list.append(user_data)
+    return users_list
