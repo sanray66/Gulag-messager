@@ -5,6 +5,7 @@
 *.pem
 *.key
 certs/
+*.txt
 
 # Python
 .venv/

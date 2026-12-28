@@ -1,15 +1,10 @@
 from datetime import datetime, timedelta, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
-from fastapi import Depends, HTTPException, status
+from fastapi import HTTPException, status
 from app.auth.schemas import UserLogin, UserRegister
-from app.auth.security import hash_password, verify_password, encoded_jwt, decoded_jwt
-from fastapi.security import APIKeyCookie
+from app.auth.security import hash_password, verify_password, encoded_jwt
 from sqlalchemy import select, or_
-from app.db.base import get_db
 from app.db import User
-import jwt
-
-cookie_scheme = APIKeyCookie(name="access_token", auto_error=False)
 
 
 async def register_user(session: AsyncSession, data: UserRegister) -> User:
@@ -59,7 +54,8 @@ async def user_authorization(
     check_password = verify_password(data.password, existing_user.hashed_password)
     if not check_password:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Неверный email или пароль"
+            status_code=status.HTTP_400_BAD_REQUEST, 
+            detail="Неверный email или пароль"
         )
 
     payload = {
@@ -71,9 +67,6 @@ async def user_authorization(
     return existing_user, token
 
 
-
-
-
 async def get_users(session: AsyncSession):
     stmt = select(User)
     result = await session.execute(stmt)
@@ -81,6 +74,7 @@ async def get_users(session: AsyncSession):
     users_list = []
     for u in users:
         user_data = {
+            "id": u.id,
             "name": u.username,
             "password": u.hashed_password,
             "email": u.email,

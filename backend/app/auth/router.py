@@ -9,7 +9,6 @@ from app.auth.service import (
     user_authorization, 
     get_users,
 )
-from app.db import User
 
 router = APIRouter(
     tags=['Auth']
